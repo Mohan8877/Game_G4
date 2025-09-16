@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GravityGo - Physics Learning Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+        }
+        body {
+            font-family: 'Exo 2', sans-serif;
+            background: linear-gradient(180deg, #1a0529, #0c0c1c);
+            color: #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        canvas {
+            background-color: #000;
+            border-radius: 12px;
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .game-wrapper {
+            width: 100%;
+            max-width: 1200px;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 1rem;
+        }
+        .game-container {
+            position: relative;
+            width: 100%;
+            flex-grow: 1;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 0 15px rgba(0, 150, 255, 0.15), inset 0 0 8px rgba(0, 150, 255, 0.1);
+            border: 1px solid #00ffff55;
+        }
+        h1.game-title {
+            color: #f0f0f0;
+            text-shadow: 0 0 6px rgba(255, 255, 255, 0.5);
+            flex-shrink: 0;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+        .info-panel {
+            background: transparent;
+            padding: 0;
+            margin-bottom: 1rem;
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+        }
+        .info-item {
+            background: rgba(20, 30, 70, 0.6);
+            border: 1px solid #00ffff44;
+            border-radius: 8px;
+            padding: 0.5rem 0.75rem;
+            font-size: clamp(0.7rem, 1.5vw, 0.9rem);
+            color: #99ddff;
+            flex-grow: 1;
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            backdrop-filter: blur(5px);
+        }
+        .info-value {
+            color: #ffffff;
+            font-weight: 700;
+            font-family: 'Roboto Mono', monospace;
+            font-size: clamp(0.9rem, 2vw, 1.2rem);
+        }
+        @keyframes float {
+            0% { transform: translatey(0px); }
+            50% { transform: translatey(-10px); }
+            100% { transform: translatey(0px); }
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 15px rgba(0, 150, 255, 0.2); }
+            50% { box-shadow: 0 0 25px rgba(0, 255, 255, 0.4); }
+            100% { box-shadow: 0 0 15px rgba(0, 150, 255, 0.2); }
+        }
+        .message-box, .start-screen {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            backdrop-filter: blur(12px);
+            padding: 3rem;
+            border-radius: 16px; 
+            border: 1px solid #00ffff55;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            z-index: 10; text-align: center; width: 90%; max-width: 550px;
+            transition: opacity 0.5s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: rgba(10, 20, 40, 0.85);
+        }
+        .start-screen h1 {
+            font-size: 3.5rem;
+            margin-bottom: 1.5rem;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            color: #fff;
+            text-shadow: 0 0 10px #00ffff;
+            animation: float 4s ease-in-out infinite;
+        }
+        .start-screen p {
+            font-size: 1.2rem;
+            color: #99ddff;
+            margin-bottom: 2.5rem;
+            max-width: 500px;
+            line-height: 1.6;
+        }
+        .message-box h2 { font-size: 2.5rem; font-weight: 700; margin-bottom: 1rem; }
+        .message-box button, .start-screen button {
+            background: #00c6ff;
+            color: #0c0c1c; 
+            border: none; 
+            padding: 1rem 2rem;
+            border-radius: 10px; 
+            font-size: 1.2rem; 
+            font-family: 'Exo 2', sans-serif; 
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            cursor: pointer; 
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+        .start-screen button {
+            animation: pulse 2.5s infinite;
+        }
+        .message-box button:hover, .start-screen button:hover { 
+            background: #ffffff;
+            transform: translateY(-2px); 
+            box-shadow: 0 6px 20px rgba(0, 200, 255, 0.4); 
+        }
+        .message-box button:active, .start-screen button:active { 
+            transform: translateY(1px); 
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2); 
+        }
+        .hidden { opacity: 0; pointer-events: none; }
+        #ui-overlay {
+            position: absolute; top: 10px; left: 10px;
+            pointer-events: none;
+        }
+        #infoToggle {
+            pointer-events: all; background-color: rgba(20, 30, 70, 0.6); backdrop-filter: blur(5px);
+            border: 1px solid #00ffff88; color: #00ffff; padding: 10px 15px;
+            border-radius: 10px; font-size: 0.9rem; cursor: pointer; transition: all 0.2s ease;
+        }
+        #infoToggle:hover { background-color: rgba(0, 255, 255, 0.2); }
+        #infoToggle.active { background-color: rgba(0, 255, 255, 0.3); }
+        .concept-box {
+            background-color: rgba(20, 30, 70, 0.6); backdrop-filter: blur(5px);
+            border: 1px solid #00ffff55;
+            padding: 10px; margin-top: 10px; max-width: 300px;
+            text-align: left; font-size: 0.8rem; line-height: 1.5; border-radius: 10px;
+        }
+        .concept-box strong { color: #ffff00; }
+        #scanline-overlay, #crt-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 5;
+        }
+        #scanline-overlay {
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%);
+            background-size: 100% 4px;
+            animation: scanline 20s linear infinite;
+        }
+        #crt-overlay {
+            box-shadow: inset 0 0 100px rgba(0,0,0,0.5);
+            border-radius: 12px;
+        }
+        @keyframes scanline { from { background-position: 0 0; } to { background-position: 0 100%; } }
+        #lesson-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 15;
+            display: flex; flex-direction: column; justify-content: flex-start;
+            align-items: center;
+            background: transparent;
+            padding-top: 5%;
+            pointer-events: none;
+        }
+        #lesson-title { font-size: 2.5rem; color: #ffff00; text-shadow: 0 0 10px #ffff00; margin-bottom: 1rem; }
+        #lesson-text {
+            font-size: 1.4rem;
+            color: #e0e0e0;
+            background: rgba(20, 30, 70, 0.8);
+            padding: 1rem 1.5rem; border-radius: 12px;
+            border: 1px solid #00ffff55;
+            max-width: 80%;
+            text-align: center;
+            transition: opacity 0.3s ease;
+        }
+        .accordion-item {
+            background-color: rgba(0, 0, 0, 0.3);
+            border: 1px solid #00ffff33;
+            border-radius: 12px;
+            overflow: hidden;
+            transition: background-color 0.2s ease;
+        }
+        .accordion-header {
+            width: 100%; background: none; border: none; color: #ffff00;
+            padding: 14px 18px; font-family: 'Exo 2', sans-serif; font-weight: 700;
+            font-size: 1.1rem; cursor: pointer; text-align: left; display: flex;
+            justify-content: space-between; align-items: center;
+        }
+        .accordion-item:hover { background-color: rgba(0, 255, 255, 0.1); }
+        .accordion-content {
+            padding: 0 18px;
+            background-color: rgba(0, 0, 0, 0.2);
+            color: #d0d0d0; text-align: left; max-height: 0; overflow: hidden;
+            transition: max-height 0.4s ease-out, padding 0.4s ease-out;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+        .accordion-item.open .accordion-content { max-height: 300px; padding: 15px 18px; }
+        .play-animation-btn {
+            background: #0072ff; color: white; border: none; padding: 8px 15px;
+            border-radius: 8px; cursor: pointer; margin-top: 10px;
+            font-family: 'Exo 2', sans-serif;
+        }
+        #back-to-summary {
+            position: absolute; bottom: 20px; left: 50%;
+            transform: translateX(-50%); z-index: 20;
+            pointer-events: all;
+            background: #00c6ff; color: #0c0c1c; border: none; padding: 0.5rem 1rem;
+            border-radius: 10px; font-size: 1rem;
+            font-family: 'Exo 2', sans-serif; font-weight: 700;
+            cursor: pointer; transition: all 0.2s ease;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+        }
+        #back-to-summary:hover { transform: translateX(-50%) translateY(-2px); box-shadow: 0 4px 15px rgba(0, 150, 255, 0.4); }
+        .toast {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #00c6ff;
+            color: #0c0c1c;
+            padding: 1rem 2rem;
+            border-radius: 12px;
+            z-index: 100;
+            font-size: 1.25rem;
+            font-weight: 700;
+            opacity: 0;
+            transition: opacity 0.5s ease, top 0.5s ease;
+            pointer-events: none;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        .toast.show {
+            top: 40px;
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-wrapper">
+        <h1 class="game-title text-2xl md:text-4xl my-2 text-center">GravityGo</h1>
+        <div id="info-panel" class="info-panel">
+            <div class="info-item">ALT <span id="altitude" class="info-value">0</span> m</div>
+            <div class="info-item">HORIZ <span id="h-speed" class="info-value">0.0</span> m/s</div>
+            <div class="info-item">VERT <span id="v-speed" class="info-value">0.0</span> m/s</div>
+            <div class="info-item">FUEL <span id="fuel" class="info-value">100</span> %</div>
+        </div>                
+        <div id="game-area" class="game-container">
+            <canvas id="gameCanvas"></canvas>
+            <div id="scanline-overlay"></div>
+            <div id="crt-overlay"></div>
+            <div id="toast-message" class="toast"></div>
+            
+            <div id="start-screen" class="start-screen">
+                <svg class="start-screen-graphic" width="80" height="80" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="start-grad1" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" style="stop-color:rgb(220,220,220);stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:rgb(170,170,170);stop-opacity:1" />
+                        </linearGradient>
+                    </defs>
+                    <g transform="translate(0, 5)">
+                        <path d="M25 55 L55 55 L52 65 L28 65 Z" fill="#c0c0c0" />
+                        <path d="M35 65 L45 65 L43 70 L37 70 Z" fill="#5a5a5a" />
+                        <g stroke="#aaa" stroke-width="2">
+                            <path d="M30 45 L10 65" /><circle cx="10" cy="65" r="4" fill="#777"/>
+                            <path d="M50 45 L70 65" /><circle cx="70" cy="65" r="4" fill="#777"/>
+                        </g>
+                        <path d="M20 15 L60 15 L65 45 L15 45 Z" fill="url(#start-grad1)" stroke="#666" stroke-width="1"/>
+                        <path d="M22 17 L58 17 L62 43 L18 43 Z" fill="#f0f0f0"/>
+                        <rect x="15" y="25" width="50" height="3" fill="#bbb"/>
+                        <circle cx="40" cy="30" r="10" fill="#223344" stroke="#4477aa" stroke-width="2.5"/>
+                        <circle cx="42" cy="28" r="2" fill="#55aaff" opacity="0.9"/>
+                    </g>
+                </svg>
+                <h1>GravityGo</h1>
+                <p>Use [↑] for thrust and [←][→] to rotate. Your mission is to land safely on the glowing platform. Good luck, commander.</p>
+                <button id="startButton">Start Mission</button>
+            </div>
+            
+            <div id="lesson-overlay" class="hidden">
+                <h2 id="lesson-title"></h2>
+                <p id="lesson-text"></p>
+            </div>
+            <div id="ui-overlay">
+                <button id="infoToggle">Physics Info: OFF</button>
+                <div id="conceptBox" class="concept-box hidden">
+                    <strong>Goal:</strong> Land safely by making your <strong style="color: cyan;">Velocity Vector</strong> small. Counteract <strong style="color: red;">Gravity</strong> with your <strong style="color: orange;">Thrust Vector</strong>.
+                </div>
+            </div>
+            <div id="message-box" class="message-box hidden">
+                <h2 id="message-title"></h2>
+                <p id="message-text" class="mb-4 text-base"></p>
+                <div id="learning-summary"></div>
+                <button id="restartButton" class="mt-6">Restart</button>
+            </div>
+            <button id="back-to-summary" class="hidden">Back to Summary</button>
+        </div>
+    </div>
+ <audio id="backgroundMusic" src="audio/backgroundMusic.mp3" preload="auto" loop></audio>
+    <audio id="startSound" src="audio/startSound.mp3" preload="auto"></audio>
+    <audio id="victorySound" src="audio/victorySound.mp3" preload="auto"></audio>
+    <audio id="crashSound" src="audio/crashSound.mp3" preload="auto"></audio>
+
+<script>
+    const backgroundMusic = document.getElementById('backgroundMusic');
+    const startSound = document.getElementById('startSound');
+    const victorySound = document.getElementById('victorySound');
+    const crashSound = document.getElementById('crashSound');
+    const NORMAL_VOLUME = 0.5;
+    const LOW_VOLUME = 0.03;
+
+    // --- Sound System for Auto-Ducking and Lessons ---
+    function setMusicVolume(volume) {
+        backgroundMusic.volume = volume;
+    }
+    function lowerBackgroundVolume() {
+        if (backgroundMusic.volume > LOW_VOLUME) {
+            backgroundMusic.volume = LOW_VOLUME;
+        }
+    }
+    function restoreBackgroundVolume() {
+        if (!currentLesson) { 
+            setTimeout(() => {
+                backgroundMusic.volume = NORMAL_VOLUME;
+            }, 100);
+        }
+    }
+    startSound.addEventListener('play', lowerBackgroundVolume);
+    startSound.addEventListener('ended', restoreBackgroundVolume);
+    victorySound.addEventListener('play', lowerBackgroundVolume);
+    victorySound.addEventListener('ended', restoreBackgroundVolume);
+    crashSound.addEventListener('play', lowerBackgroundVolume);
+    crashSound.addEventListener('ended', restoreBackgroundVolume);
+    // --- End of Sound System ---
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const gameArea = document.getElementById('game-area');
+    let lander, landingPad, terrainPoints, particles, stars, landerParts;
+    let gravity, gameActive;
+    let keys = {};
+    let showPhysicsInfo = false;
+    let currentLesson = null;
+    let lessonState = {};
+    let landerImage = new Image();
+    let camera = { x: 0, y: 0, zoom: 1, shakeIntensity: 0, shakeDuration: 0 };
+    let screenFlash = { alpha: 0, duration: 0 };
+    let shockwave = null;
+    let landingAura = null;
+    let shootingStars = [];
+    // UI Elements
+    const altitudeEl = document.getElementById('altitude');
+    const hSpeedEl = document.getElementById('h-speed');
+    const vSpeedEl = document.getElementById('v-speed');
+    const fuelEl = document.getElementById('fuel');
+    const messageBox = document.getElementById('message-box');
+    const messageTitle = document.getElementById('message-title');
+    const messageText = document.getElementById('message-text');
+    const restartButton = document.getElementById('restartButton');
+    const infoToggleButton = document.getElementById('infoToggle');
+    const conceptBox = document.getElementById('conceptBox');
+    const backToSummaryButton = document.getElementById('back-to-summary');
+    const startScreen = document.getElementById('start-screen');
+    const startButton = document.getElementById('startButton');
+    const lessonOverlay = document.getElementById('lesson-overlay');
+    const lessonTitleEl = document.getElementById('lesson-title');
+    const lessonTextEl = document.getElementById('lesson-text');
+    const landerSVGString = `<svg width="80" height="80" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+            <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" style="stop-color:rgb(200,200,200);stop-opacity:1" />
+            <stop offset="100%" style="stop-color:rgb(150,150,150);stop-opacity:1" />
+            </linearGradient>
+        </defs>
+        <g transform="translate(0, 5)">
+            <path d="M25 55 L55 55 L52 65 L28 65 Z" fill="#b0b0b0" />
+            <path d="M35 65 L45 65 L43 70 L37 70 Z" fill="#4a4a4a" />
+            <g stroke="#999" stroke-width="2">
+                <path d="M30 45 L10 65" /><circle cx="10" cy="65" r="4" fill="#666"/>
+                <path d="M50 45 L70 65" /><circle cx="70" cy="65" r="4" fill="#666"/>
+            </g>
+            <path d="M20 15 L60 15 L65 45 L15 45 Z" fill="url(#grad1)" stroke="#555" stroke-width="1"/>
+            <path d="M22 17 L58 17 L62 43 L18 43 Z" fill="#e0e0e0"/>
+            <rect x="15" y="25" width="50" height="3" fill="#aaa"/>
+            <circle cx="40" cy="30" r="10" fill="#223344" stroke="#4477aa" stroke-width="2.5"/>
+            <circle cx="42" cy="28" r="2" fill="#55aaff" opacity="0.9"/>
+            <g fill="#666"><rect x="12" y="28" width="5" height="8" /><rect x="63" y="28" width="5" height="8" /></g>
+            <path d="M30 15 L50 15 L50 10 L30 10 Z" fill="#aaa" />
+        </g>
+    </svg>`;
+    const landerSVG = new Blob([landerSVGString], { type: 'image/svg+xml' });
+    const landerURL = URL.createObjectURL(landerSVG);
+    landerImage.src = landerURL;
+    class Lander {
+        constructor(x, y) {
+            this.x = x; this.y = y;
+            this.width = 50; this.height = 50;
+            this.vx = 0; this.vy = 0;
+            this.angle = -Math.PI / 2;
+            this.fuel = 200;
+            this.crashed = false;
+            this.mainThrusterOn = false;
+            this.leftThrusterOn = false;
+            this.rightThrusterOn = false;
+            this.thrustPower = 0.06;
+            this.rotationPower = 0.04;
+            this.auraSize = 0;
+        }
+        draw(options = {}) {
+            if (this.crashed) return;
+            ctx.save();
+            ctx.globalAlpha = options.alpha || 1.0;
+            ctx.translate(this.x, this.y);
+            ctx.rotate(this.angle + Math.PI / 2);
+            if ((this.mainThrusterOn || this.leftThrusterOn || this.rightThrusterOn) && this.fuel > 0 && !options.isGhost) {
+                ctx.shadowColor = '#00aaff';
+                ctx.shadowBlur = 10;
+            }
+            ctx.drawImage(landerImage, -this.width / 2, -this.height / 2 - 3, this.width, this.height);
+            ctx.shadowBlur = 0;
+            if (this.mainThrusterOn && this.fuel > 0 && !options.isGhost) this.drawFlame(0, this.height / 2 + 8, 35, 18);
+            if (this.leftThrusterOn && this.fuel > 0 && !options.isGhost) this.drawFlame(this.width / 2 - 2, 5, 15, 6);
+            if (this.rightThrusterOn && this.fuel > 0 && !options.isGhost) this.drawFlame(-this.width / 2 + 2, 5, 15, 6);
+            ctx.restore();
+        }
+        drawFlame(x, y, maxHeight, width) {
+            ctx.save();
+            ctx.shadowColor = 'orange';
+            ctx.shadowBlur = 20;
+            for (let i = 0; i < 5; i++) {
+                const life = Math.random();
+                ctx.fillStyle = `rgba(255, ${100 + Math.random() * 155}, 0, ${0.8 * life})`;
+                const h = Math.random() * maxHeight;
+                const w = (Math.random() * (width / 2) + (width / 2)) * (1 - life);
+                const particleX = this.x + (x * Math.cos(this.angle + Math.PI / 2) - y * Math.sin(this.angle + Math.PI / 2));
+                const particleY = this.y + (x * Math.sin(this.angle + Math.PI / 2) + y * Math.cos(this.angle + Math.PI / 2));
+                particles.push(new Particle(particleX, particleY, this.vx, this.vy, Math.random() * 2, 20));
+                ctx.beginPath();
+                ctx.moveTo(x - w / 2, y);
+                ctx.lineTo(x + w / 2, y);
+                ctx.lineTo(x, y + h);
+                ctx.closePath();
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+        update() {
+            if (this.crashed) return;
+            if (currentLesson) {
+                this.updateLesson();
+                return;
+            }
+            if (!gameActive) return;
+            if (keys['ArrowLeft'] && this.fuel > 0) { this.angle -= this.rotationPower; this.fuel -= 0.05; this.rightThrusterOn = true; }
+            else { this.rightThrusterOn = false; }
+            if (keys['ArrowRight'] && this.fuel > 0) { this.angle += this.rotationPower; this.fuel -= 0.05; this.leftThrusterOn = true; }
+            else { this.leftThrusterOn = false; }
+            if (keys['ArrowUp'] && this.fuel > 0) {
+                this.vx += Math.cos(this.angle) * this.thrustPower;
+                this.vy += Math.sin(this.angle) * this.thrustPower;
+                this.fuel -= 0.2; this.mainThrusterOn = true;
+                camera.shakeIntensity = 1.5;
+                camera.shakeDuration = 5;
+            } else { this.mainThrusterOn = false; }
+            this.vy += gravity;
+            this.x += this.vx;
+            this.y += this.vy;
+            if (this.x > canvas.width) this.x = 0;
+            if (this.x < 0) this.x = canvas.width;
+            if (this.fuel < 0) this.fuel = 0;
+            if (this.y < 0) { this.y = 0; this.vy = 0; }
+        }
+        updateLesson() {
+            lessonState.frameCount = (lessonState.frameCount || 0) + 1;
+            if (lessonState.physicsOn) {
+                if (currentLesson === 'gravity') {
+                    this.vy += gravity;
+                    this.y += this.vy;
+                }
+                if (currentLesson === 'inertia') {
+                    this.x += this.vx;
+                }
+            }
+
+            if (currentLesson === 'vectors' && lessonState.phase === 'show_effect') {
+                const verticalThrust = Math.sin(lessonState.angle) * lessonState.thrustMag;
+                const horizontalThrust = Math.cos(lessonState.angle) * lessonState.thrustMag;
+                lessonState.verticalGhost.y += verticalThrust * 0.05;
+                lessonState.horizontalGhost.x += horizontalThrust * 0.05;
+            }
+
+            if (currentLesson === 'gravity' && this.y > canvas.height + 50) {
+                this.y = 80;
+                this.vy = 0;
+            }
+            if (currentLesson === 'inertia' && this.x > canvas.width + 50) {
+                this.x = -50;
+            }
+        }
+    }
+    class LanderPart {
+        constructor(x, y, vx, vy, points, color = '#999', stroke = '#666') {
+            this.x = x; this.y = y; this.vx = vx; this.vy = vy;
+            this.points = points.map(p => ({ x: p.x - lander.width, y: p.y - lander.height }));
+            this.angle = 0; this.rotationSpeed = (Math.random() - 0.5) * 0.2; this.life = 240; this.color = color; this.stroke = stroke;
+        }
+        update() {
+            this.vy += gravity; this.x += this.vx; this.y += this.vy; this.angle += this.rotationSpeed; this.life--;
+            const terrainSegment = terrainPoints.find(p => this.x >= p.x && this.x < p.x + 20);
+            if (terrainSegment && this.y > terrainSegment.y) {
+                this.y = terrainSegment.y; this.vy *= -0.4; this.vx *= 0.8; this.rotationSpeed *= 0.8;
+            }
+        }
+        draw() {
+            ctx.save();
+            ctx.globalAlpha = Math.min(1, this.life / 120);
+            ctx.translate(this.x, this.y); ctx.rotate(this.angle);
+            ctx.beginPath();
+            ctx.moveTo(this.points[0].x, this.points[0].y);
+            for (let i = 1; i < this.points.length; i++) { ctx.lineTo(this.points[i].x, this.points[i].y); }
+            ctx.closePath();
+            ctx.fillStyle = this.color; ctx.strokeStyle = this.stroke; ctx.lineWidth = 1;
+            if (Math.random() < 0.1) {
+                ctx.shadowColor = '#ffaa00';
+                ctx.shadowBlur = 15;
+            }
+            ctx.fill(); ctx.stroke();
+            ctx.shadowBlur = 0;
+            ctx.restore();
+        }
+    }
+    class Particle {
+        constructor(x, y, vx, vy, size, life) { this.x = x; this.y = y; this.vx = vx; this.vy = vy; this.size = size; this.life = life; this.maxLife = life; }
+        update() { this.x += this.vx; this.y += this.vy; this.vx *= 0.98; this.vy *= 0.98; this.life--; }
+        draw() { ctx.fillStyle = `rgba(255, 180, 80, ${this.life / this.maxLife})`; ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill(); }
+    }
+    function drawVector(x, y, angle, magnitude, color, label, options = {}) {
+        const { lineWidth = 3, arrowSize = 10, fontSize = 16, labelOffset = { x: 0, y: 0 } } = options;
+        ctx.save();
+        const endX = x + Math.cos(angle) * magnitude;
+        const endY = y + Math.sin(angle) * magnitude;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(endX, endY);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+        ctx.save();
+        ctx.translate(endX, endY);
+        ctx.rotate(angle);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-arrowSize, -arrowSize / 2);
+        ctx.lineTo(-arrowSize, arrowSize / 2);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.restore();
+        ctx.shadowBlur = 0;
+        if (label) {
+            ctx.fillStyle = color;
+            ctx.font = `bold ${fontSize}px 'Exo 2'`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const labelAngle = angle + Math.PI / 2;
+            const labelX = endX + Math.cos(labelAngle) * labelOffset.y + Math.cos(angle) * labelOffset.x;
+            const labelY = endY + Math.sin(labelAngle) * labelOffset.y + Math.sin(angle) * labelOffset.x;
+            ctx.fillText(label, labelX, labelY);
+        }
+        ctx.restore();
+    }
+    function setupScene() {
+        lander = new Lander(canvas.width / 2, 80);
+        particles = []; landerParts = []; createTerrain(); createStars(); gravity = 0.02;
+        keys = {}; currentLesson = null; gameActive = false;
+        camera = { x: canvas.width / 2, y: canvas.height / 2, zoom: 1, shakeIntensity: 0, shakeDuration: 0 };
+        shockwave = null; landingAura = null; screenFlash.alpha = 0;
+        messageBox.classList.add('hidden');
+        backToSummaryButton.classList.add('hidden');
+        lessonOverlay.classList.add('hidden');
+        startScreen.classList.remove('hidden');
+        draw();
+    }
+    function init() {
+        lander = new Lander(canvas.width / 2, 80);
+        lander.vx = 0; 
+        particles = []; landerParts = []; createTerrain(); createStars();
+        gravity = 0.02; gameActive = true; currentLesson = null; keys = {};
+        camera = { x: canvas.width / 2, y: canvas.height / 2, zoom: 1, shakeIntensity: 0, shakeDuration: 0 };
+        shockwave = null; landingAura = null; screenFlash.alpha = 0;
+        messageBox.classList.add('hidden');
+        backToSummaryButton.classList.add('hidden');
+        lessonOverlay.classList.add('hidden');
+        startScreen.classList.add('hidden');
+        gameActive = true;
+        backgroundMusic.volume = NORMAL_VOLUME;
+        backgroundMusic.play().catch(e => console.error("Autoplay failed:", e));
+        if (!animationFrameId) gameLoop();
+    }
+    let animationFrameId;
+    function gameLoop() {
+        update(); draw();
+        animationFrameId = requestAnimationFrame(gameLoop);
+    }
+    function update() {
+        lander.update();
+        particles.forEach(p => p.update());
+        landerParts.forEach(p => p.update());
+        particles = particles.filter(p => p.life > 0);
+        landerParts = landerParts.filter(p => p.life > 0);
+        if (camera.shakeDuration > 0) {
+            camera.shakeDuration--;
+            if (camera.shakeDuration <= 0) camera.shakeIntensity = 0;
+        }
+        if (screenFlash.alpha > 0) screenFlash.alpha -= 0.04;
+        if (shockwave) {
+            shockwave.radius += 4;
+            shockwave.alpha -= 0.02;
+            if (shockwave.alpha <= 0) shockwave = null;
+        }
+        if (landingAura) {
+            landingAura.radius = 20 + Math.sin(performance.now() / 150) * 5;
+            landingAura.alpha = 0.5 + Math.sin(performance.now() / 150) * 0.2;
+        }
+        if (Math.random() < 0.01 && shootingStars.length < 3) createShootingStar();
+        shootingStars.forEach((ss, i) => {
+            ss.x += ss.vx;
+            ss.y += ss.vy;
+            if (ss.x < -50 || ss.x > canvas.width + 50) shootingStars.splice(i, 1);
+        });
+        if (gameActive) { checkCollisions(); updateInfoPanel(); }
+    }
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.save();
+        if (camera.shakeIntensity > 0) {
+            const dx = (Math.random() - 0.5) * camera.shakeIntensity;
+            const dy = (Math.random() - 0.5) * camera.shakeIntensity;
+            ctx.translate(dx, dy);
+        }
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        ctx.scale(camera.zoom, camera.zoom);
+        ctx.translate(-canvas.width / 2, -canvas.height / 2);
+        draw3DGrid();
+        drawStars();
+        drawTerrain();
+        particles.forEach(p => p.draw());
+        landerParts.forEach(p => p.draw());
+        if (currentLesson) drawLesson();
+        else lander.draw();
+        if (landingAura) drawLandingAura();
+        if (showPhysicsInfo && gameActive) {
+            drawVector(lander.x, lander.y, Math.PI / 2, gravity * 1500, 'red', 'Gravity', { labelOffset: { y: 30 } });
+            if (lander.mainThrusterOn) {
+                drawVector(lander.x, lander.y, lander.angle, lander.thrustPower * 800, 'orange', 'Thrust', { labelOffset: { y: -30 } });
+            }
+            const velocityMagnitude = Math.sqrt(lander.vx * lander.vx + lander.vy * lander.vy);
+            const velocityAngle = Math.atan2(lander.vy, lander.vx);
+            drawVector(lander.x, lander.y, velocityAngle, velocityMagnitude * 40, 'cyan', 'Velocity', { labelOffset: { x: 30, y: 30 } });
+        }
+        ctx.restore();
+        if (shockwave) drawShockwave();
+        if (screenFlash.alpha > 0) {
+            ctx.fillStyle = `rgba(255, 255, 220, ${screenFlash.alpha})`;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+    }
+    function draw3DGrid() {
+        const gridSize = 50;
+        const horizon = canvas.height / 2;
+        ctx.strokeStyle = "rgba(0, 255, 255, 0.1)";
+        ctx.lineWidth = 1;
+        if (currentLesson === 'gravity') {
+            const wellRadius = 200;
+            const wellStrength = 80;
+            for (let i = -10; i <= 10; i++) {
+                ctx.beginPath();
+                for (let x = 0; x <= canvas.width; x += 10) {
+                    const dist = Math.hypot(x - lander.x, (horizon + i * i * gridSize / 4) - lander.y);
+                    const displacement = wellStrength * (1 - Math.min(1, dist / wellRadius));
+                    const y = horizon + i * i * gridSize / 4 + displacement;
+                    if (x === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            }
+        } else {
+            for (let i = 0; i < 20; i++) {
+                const y = horizon + i * i * 2;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+            }
+        }
+        for (let i = -10; i <= 10; i++) {
+            const x = canvas.width / 2 + i * gridSize - (lander.x - canvas.width / 2) * 0.1;
+            ctx.beginPath();
+            ctx.moveTo(x, horizon);
+            ctx.lineTo(canvas.width / 2 + (x - canvas.width / 2) * 5, canvas.height);
+            ctx.stroke();
+        }
+    }
+    function drawLesson() {
+        // Gravity Lesson
+        if (currentLesson === 'gravity') {
+            lander.draw();
+            drawVector(lander.x, lander.y, Math.PI / 2, gravity * 3500, '#ff4747', 'GRAVITY', { fontSize: 18, labelOffset: { y: 30 } });
+            drawVector(lander.x, lander.y, Math.PI / 2, lander.vy * 50, '#00ffff', `SPEED: ${lander.vy.toFixed(1)} m/s`, { labelOffset: { y: -30 } });
+        }
+        // Inertia Lesson
+        else if (currentLesson === 'inertia') {
+            const inertiaAngle = 0;
+            const inertiaMag = lander.vx;
+            ctx.save();
+            ctx.strokeStyle = '#00ffff';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(80, canvas.height / 2);
+            ctx.lineTo(lander.x, lander.y);
+            ctx.stroke();
+            ctx.restore();
+            lander.draw();
+            drawVector(lander.x, lander.y, inertiaAngle, inertiaMag * 80, '#00ffff', 'INERTIA', { labelOffset: { y: -30 } });
+            if (lander.mainThrusterOn) {
+                drawVector(lander.x, lander.y, lander.angle, lander.thrustPower * 800, '#ff8c00', 'COUNTER-THRUST', { labelOffset: { y: 30 } });
+            }
+        }
+        // Vectors Lesson
+        else if (currentLesson === 'vectors') {
+            const thrustMag = lessonState.thrustMag;
+            const angle = lessonState.angle;
+            if (lessonState.phase === 'show_components' || lessonState.phase === 'show_effect') {
+                const verticalThrustMag = Math.sin(angle) * thrustMag;
+                const horizontalThrustMag = Math.cos(angle) * thrustMag;
+                const progress = Math.min(1, lessonState.frameCount / 45);
+                const tipX = lander.x + Math.cos(angle) * thrustMag * progress;
+                const tipY = lander.y + Math.sin(angle) * thrustMag * progress;
+                ctx.save();
+                ctx.beginPath(); 
+                ctx.moveTo(tipX, tipY);
+                ctx.lineTo(tipX, lander.y);
+                ctx.moveTo(tipX, tipY);
+                ctx.lineTo(lander.x, tipY);
+                ctx.setLineDash([3, 5]); ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)'; ctx.lineWidth=1; ctx.stroke();
+                ctx.restore();
+                drawVector(lander.x, lander.y, -Math.PI/2, Math.abs(verticalThrustMag * progress), '#00ff00', 'Upward Force', {lineWidth: 3, labelOffset: {y: 30}});
+                drawVector(lander.x, lander.y, 0, horizontalThrustMag * progress, '#ff00ff', 'Sideways Force', {lineWidth: 3, labelOffset: {y: 30}});
+            }
+            if (lessonState.phase === 'show_effect') {
+                 lessonState.verticalGhost.draw({ isGhost: true, alpha: 0.5 });
+                 lessonState.horizontalGhost.draw({ isGhost: true, alpha: 0.5 });
+            }
+            lander.draw();
+            drawVector(lander.x, lander.y, angle, thrustMag, '#ff8c00', 'TOTAL THRUST', { labelOffset: {x: 20, y: -30}});
+        }
+    }
+    function createTerrain() {
+        terrainPoints = []; let y = canvas.height * (0.6 + Math.random() * 0.3);
+        terrainPoints.push({ x: 0, y: y });
+        const padWidth = 80; const padStartIndex = Math.floor(Math.random() * (canvas.width / 20 - 6)) + 2;
+        for (let x = 20; x <= canvas.width; x += 20) {
+            const segmentIndex = x / 20;
+            if (segmentIndex >= padStartIndex && segmentIndex < padStartIndex + (padWidth / 20)) { }
+            else { y += (Math.random() * 30 - 15); }
+            y = Math.max(canvas.height * 0.5, Math.min(canvas.height - 20, y));
+            terrainPoints.push({ x: x, y: y });
+        }
+        const padStartPoint = terrainPoints[padStartIndex];
+        landingPad = { x: padStartPoint.x, y: padStartPoint.y, width: padWidth };
+    }
+    function createStars() {
+        stars = []; for (let i = 0; i < 300; i++) { stars.push({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, size: Math.random() * 1.5 + 0.5, layer: Math.floor(Math.random() * 3) + 1, }); }
+    }
+    function createExplosion(x, y, vx, vy) {
+        const speed = Math.hypot(vx, vy);
+        const w = 80; const h = 80;
+        const partShapes = [
+            [{ x: 40, y: 30 }, { x: 20, y: 15 }, { x: 60, y: 15 }, { x: 65, y: 45 }, { x: 15, y: 45 }],
+            [{ x: 10, y: 65 }, { x: 30, y: 45 }, { x: 25, y: 55 }],
+            [{ x: 70, y: 65 }, { x: 50, y: 45 }, { x: 55, y: 55 }],
+            [{ x: 35, y: 65 }, { x: 45, y: 65 }, { x: 43, y: 70 }, { x: 37, y: 70 }],
+            [{ x: 30, y: 15 }, { x: 50, y: 15 }, { x: 50, y: 10 }, { x: 30, y: 10 }]
+        ];
+        partShapes.forEach(shape => {
+            const partVx = vx + (Math.random() - 0.5) * (4 + speed);
+            const partVy = vy + (Math.random() - 0.5) * (4 + speed) - 1;
+            landerParts.push(new LanderPart(x, y, partVx, partVy, shape));
+        });
+        for (let i = 0; i < 50; i++) { particles.push(new Particle(x, y, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8 - 2, Math.random() * 3 + 1, 80)); }
+        screenFlash.alpha = 1; shockwave = { x: x, y: y, radius: 20, alpha: 1 };
+        camera.shakeIntensity = 20; camera.shakeDuration = 40;
+    }
+    function createShootingStar() {
+        const startOnLeft = Math.random() > 0.5; const x = startOnLeft ? -20 : canvas.width + 20; const y = Math.random() * (canvas.height * 0.4); const angle = startOnLeft ? Math.random() * 0.2 - 0.1 : Math.PI + Math.random() * 0.2 - 0.1; const speed = 10 + Math.random() * 10; shootingStars.push({ x: x, y: y, len: 15 + Math.random() * 15, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed });
+    }
+    function drawStars() {
+        stars.forEach(star => {
+            const parallaxX = (gameActive || currentLesson) ? (lander.x - canvas.width / 2) / (star.layer * 5) : 0; let drawX = (star.x - parallaxX) % canvas.width; if (drawX < 0) drawX += canvas.width; ctx.fillStyle = `rgba(255, 255, 255, ${1 - (star.layer / 5)})`; ctx.beginPath(); ctx.arc(drawX, star.y, star.size, 0, Math.PI * 2); ctx.fill();
+        }); shootingStars.forEach(ss => {
+            ctx.save(); const grad = ctx.createLinearGradient(ss.x, ss.y, ss.x - ss.vx * (ss.len / 10), ss.y - ss.vy * (ss.len / 10)); grad.addColorStop(0, '#FFFFFF'); grad.addColorStop(1, 'rgba(255, 255, 255, 0)'); ctx.strokeStyle = grad; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ss.x, ss.y); ctx.lineTo(ss.x - ss.vx, ss.y - ss.vy); ctx.stroke(); ctx.restore();
+        });
+    }
+    function drawTerrain() {
+        ctx.strokeStyle = '#00ffff'; ctx.fillStyle = '#0c0c1c'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, canvas.height);
+        terrainPoints.forEach(p => ctx.lineTo(p.x, p.y));
+        ctx.lineTo(canvas.width, canvas.height); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.shadowColor = '#00ff00';
+        ctx.shadowBlur = 8;
+        const grad = ctx.createLinearGradient(landingPad.x, 0, landingPad.x + landingPad.width, 0);
+        grad.addColorStop(0, 'rgba(0, 255, 0, 0)');
+        grad.addColorStop(0.2, 'rgba(0, 255, 0, 0.4)');
+        grad.addColorStop(0.8, 'rgba(0, 255, 0, 0.4)');
+        grad.addColorStop(1, 'rgba(0, 255, 0, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(landingPad.x, landingPad.y - 5, landingPad.width, 5);
+        const time = performance.now();
+        const pulse = (Math.sin(time / 200) + 1) / 2;
+        const numLights = 5;
+        for (let i = 0; i <= numLights; i++) {
+            const lightX = landingPad.x + (landingPad.width / numLights) * i;
+            const brightness = (i % 2 === Math.floor(time / 200) % 2) ? pulse : 1 - pulse;
+            ctx.fillStyle = `rgba(173, 255, 47, ${0.4 + brightness * 0.6})`;
+            ctx.beginPath();
+            ctx.arc(lightX, landingPad.y - 2.5, 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        const beaconPulse = (Math.sin(time / 150) + 1) / 2;
+        const beaconGrad = ctx.createRadialGradient(
+            landingPad.x + landingPad.width / 2, landingPad.y, 1,
+            landingPad.x + landingPad.width / 2, landingPad.y, 15 + beaconPulse * 10
+        );
+        beaconGrad.addColorStop(0, 'rgba(0, 255, 255, 0.6)');
+        beaconGrad.addColorStop(1, 'rgba(0, 255, 255, 0)');
+        ctx.fillStyle = beaconGrad;
+        ctx.fillRect(landingPad.x, landingPad.y - 30, landingPad.width, 30);
+        ctx.fillStyle = '#adff2f';
+        ctx.fillRect(landingPad.x, landingPad.y - 2, 5, 2);
+        ctx.fillRect(landingPad.x + landingPad.width - 5, landingPad.y - 2, 5, 2);
+        ctx.shadowBlur = 0;
+    }
+    function drawShockwave() {
+        ctx.save();
+        ctx.strokeStyle = `rgba(0, 255, 255, ${shockwave.alpha})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(shockwave.x, shockwave.y, shockwave.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    }
+    function drawLandingAura() {
+        ctx.save();
+        const grad = ctx.createRadialGradient(lander.x, lander.y, 5, lander.x, lander.y, landingAura.radius);
+        grad.addColorStop(0, `rgba(50, 255, 50, ${landingAura.alpha * 0.8})`);
+        grad.addColorStop(1, 'rgba(50, 255, 50, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(lander.x, lander.y, landingAura.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+    function checkCollisions() {
+        const terrainSegment = terrainPoints.find(p => lander.x >= p.x && lander.x < p.x + 20); if (!terrainSegment) return;
+        const landerBottomY = lander.y + lander.height / 2;
+        if (landerBottomY >= terrainSegment.y) {
+            lander.y = terrainSegment.y - lander.height / 2;
+            const isSafeLanding = lander.x > landingPad.x && lander.x < landingPad.x + landingPad.width && Math.abs(lander.vy) < 0.8 && Math.abs(lander.vx) < 0.8 && Math.abs(lander.angle - (-Math.PI / 2)) < 0.2;
+            if (isSafeLanding) {
+                victorySound.play();
+                landingAura = { x: lander.x, y: lander.y, radius: 20, alpha: 0.5 };
+                endGame(true, "Landing Successful", `Mission accomplished. You landed with ${Math.floor(lander.fuel / 2)}% fuel remaining.`);
+            }
+            else {
+                crashSound.play();
+                lander.crashed = true;
+                createExplosion(lander.x, lander.y, lander.vx, lander.vy);
+                let reason = "";
+                if (Math.abs(lander.vy) >= 0.8) reason += `Vertical speed was too high (${lander.vy.toFixed(2)}). `;
+                if (Math.abs(lander.vx) >= 0.8) reason += `Horizontal speed was too high (${lander.vx.toFixed(2)}). `;
+                if (Math.abs(lander.angle - (-Math.PI / 2)) >= 0.2) reason += `Your angle was too steep. `;
+                if (!reason) reason = "You missed the landing pad.";
+                endGame(false, "Almost There", `ఫర్వాలేదు, ఛాంప్! (It's okay, champ!) Every pro pilot has learned from a bumpy landing. <br><br> <span class="text-sm text-gray-400">(${reason})</span>`);
+            }
+        }
+    }
+    function updateInfoPanel() {
+        const terrainSegment = terrainPoints.find(p => lander.x >= p.x && lander.x < p.x + 20) || { y: canvas.height };
+        const altitude = Math.max(0, terrainSegment.y - (lander.y + lander.height / 2));
+        altitudeEl.textContent = Math.floor(altitude); hSpeedEl.textContent = lander.vx.toFixed(2);
+        vSpeedEl.textContent = lander.vy.toFixed(2); fuelEl.textContent = Math.max(0, Math.floor(lander.fuel / 2));
+    }
+    function endGame(success, title, text) {
+        gameActive = false;
+        messageTitle.textContent = title;
+        messageText.innerHTML = text;
+        messageTitle.style.color = success ? '#32CD32' : '#FF4500';
+        restartButton.textContent = success ? "New Mission" : "Try Again";
+        const learningSummaryEl = document.getElementById('learning-summary');
+        learningSummaryEl.innerHTML = `
+            <h3 class="text-base font-bold text-yellow-300 mb-3">What you just experienced:</h3>
+            <div class="accordion space-y-2">
+                <div class="accordion-item"><button class="accordion-header"><span>Gravity</span><span>+</span></button><div class="accordion-content"><p class="italic text-gray-300"><strong>The Idea:</strong> A constant pull that drags everything towards the ground, causing it to speed up.</p><p class="text-cyan-300 mt-2"><strong>You saw:</strong> How the lander was always pulled downwards, forcing you to use thrust to slow your descent.</p><button class="play-animation-btn" data-lesson="gravity">► See it in Action</button></div></div>
+                <div class="accordion-item"><button class="accordion-header"><span>Inertia</span><span>+</span></button><div class="accordion-content"><p class="italic text-gray-300"><strong>The Idea:</strong> An object will keep moving in a straight line unless a force acts on it.</p><p class="text-cyan-300 mt-2"><strong>You saw:</strong> Your lander continued to drift. You had to apply a specific counter-thrust to change its path and stop.</p><button class="play-animation-btn" data-lesson="inertia">► See it in Action</button></div></div>
+                <div class="accordion-item"><button class="accordion-header"><span>Force & Vectors</span><span>+</span></button><div class="accordion-content"><p class="italic text-gray-300"><strong>The Idea:</strong> A single angled push is the same as a separate push up and a push sideways.</p><p class="text-cyan-300 mt-2"><strong>You saw:</strong> How your angled thrust was broken down into an "upward force" and a "sideways force" that combined to create your final movement.</p><button class="play-animation-btn" data-lesson="vectors">► See it in Action</button></div></div>
+            </div>
+        `;
+        document.querySelectorAll('.accordion-header').forEach(b => b.addEventListener('click', () => b.parentElement.classList.toggle('open')));
+        document.querySelectorAll('.play-animation-btn').forEach(b => b.addEventListener('click', (e) => startLesson(e.target.dataset.lesson)));
+        messageBox.classList.remove('hidden');
+    }
+    function showToast(message) {
+        const toastEl = document.getElementById('toast-message');
+        toastEl.textContent = message;
+        toastEl.classList.add('show');
+        setTimeout(() => {
+            toastEl.classList.remove('show');
+        }, 2500);
+    }
+    function setLessonText(text, delay = 0) {
+        setTimeout(() => {
+            lessonTextEl.style.opacity = 0;
+            setTimeout(() => {
+                lessonTextEl.textContent = text;
+                lessonTextEl.style.opacity = 1;
+            }, 300);
+        }, delay);
+    }
+    
+    function startLesson(lessonName) {
+        currentLesson = lessonName;
+        messageBox.classList.add('hidden');
+        backToSummaryButton.classList.remove('hidden');
+        lessonOverlay.classList.remove('hidden');
+        lander.crashed = false;
+        lessonState = { physicsOn: false, frameCount: 0 };
+        lander.vx = 0;
+        lander.vy = 0;
+        lander.mainThrusterOn = false;
+        lander.angle = -Math.PI / 2;
+
+        setMusicVolume(LOW_VOLUME);
+                
+        if (lessonName === 'gravity') {
+            lessonTitleEl.textContent = 'Lesson: Gravity';
+            lander.x = canvas.width / 2;
+            lander.y = 80;
+            setLessonText('Gravity is a constant downward force that pulls everything towards the ground.');
+            setTimeout(() => {
+                setLessonText('Notice how the speed increases as the lander falls.');
+                lessonState.physicsOn = true;
+                setTimeout(() => {
+                    endLesson();
+                }, 6000); 
+            }, 4000); 
+        }
+        else if (lessonName === 'inertia') {
+            lessonTitleEl.textContent = 'Lesson: Inertia';
+            lander.x = 80;
+            lander.y = canvas.height / 2;
+            lander.vx = 0.5;
+            setLessonText('Inertia is the tendency of an object to resist changes in its motion.');
+            setTimeout(() => {
+                setLessonText('Without a force, its path is a perfectly straight line.');
+                lessonState.physicsOn = true;
+                setTimeout(() => {
+                    lessonState.physicsOn = false;
+                    lander.angle = Math.PI;
+                    lander.mainThrusterOn = true;
+                    setLessonText('To change its motion, we must apply a counter-force.');
+                    setTimeout(() => {
+                        endLesson();
+                    }, 4000); 
+                }, 5000); 
+            }, 4000); 
+        }
+        else if (lessonName === 'vectors') {
+            lessonTitleEl.textContent = 'Lesson: Force & Vectors';
+            lander = new Lander(canvas.width/2, canvas.height/2);
+            const angle = -Math.PI / 4;
+            lander.angle = angle;
+            lander.mainThrusterOn = true;
+            lessonState.angle = angle;
+            lessonState.thrustMag = lander.thrustPower * 1000;
+            lessonState.phase = 'show_components';
+            setLessonText('An angled thrust acts like two forces at once...');
+            
+            // This timer is now faster (2 seconds)
+            setTimeout(() => {
+                lessonState.frameCount = 0;
+                setLessonText('...an Upward Force and a Sideways Force.');
+                lessonState.verticalGhost = new Lander(lander.x, lander.y);
+                lessonState.horizontalGhost = new Lander(lander.x, lander.y);
+
+                // This timer is also faster (2 seconds)
+                setTimeout(() => {
+                    setLessonText('The final motion is the sum of both.');
+                    lessonState.phase = 'show_effect';
+                    // The automatic timer that ended the lesson has been REMOVED.
+                }, 2000);
+            }, 4000);
+        }
+    }
+    function endLesson() {
+        currentLesson = null;
+        lessonOverlay.classList.add('hidden');
+        messageBox.classList.remove('hidden');
+        backToSummaryButton.classList.add('hidden');
+        setMusicVolume(NORMAL_VOLUME);
+    }
+    backToSummaryButton.addEventListener('click', endLesson);
+    function resizeCanvas() {
+        canvas.width = gameArea.clientWidth; canvas.height = gameArea.clientHeight;
+        setupScene();
+    }
+    infoToggleButton.addEventListener('click', () => {
+        showPhysicsInfo = !showPhysicsInfo; infoToggleButton.textContent = `Physics Info: ${showPhysicsInfo ? 'ON' : 'OFF'}`; infoToggleButton.classList.toggle('active', showPhysicsInfo); conceptBox.classList.toggle('hidden', !showPhysicsInfo);
+    });
+    window.addEventListener('keydown', e => { keys[e.code] = true; });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+    
+    restartButton.addEventListener('click', () => {
+        startSound.play();
+        showToast("Let's Play!");
+        setTimeout(() => {
+            cancelAnimationFrame(animationFrameId);
+            animationFrameId = null;
+            init();
+        }, 300);
+    });
+    startButton.addEventListener('click', () => {
+        startSound.play().catch(error => {
+            console.log("Audio playback failed:", error);
+        });
+        init();
+    });
+    window.addEventListener('resize', resizeCanvas);
+    window.onload = () => {
+        resizeCanvas();
+    };
+</script>
+</body>
+</html>
